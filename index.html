@@ -227,6 +227,21 @@ button.copy {
 @keyframes shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
 @keyframes rvBody { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
+.lessons { max-width: 1120px; margin: 0 auto; padding: 0 4px 24px; }
+.lessons h2 { margin-bottom: 4px; }
+.lessons .lead { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.lesson-list { display: grid; gap: 10px; }
+.lesson { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.lesson summary { cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.lesson summary::-webkit-details-marker { display: none; }
+.lesson summary::after { content: "+"; margin-left: auto; font-weight: 800; color: var(--hl); }
+.lesson[open] summary::after { content: "–"; }
+.lesson b { font-size: 15px; font-weight: 700; }
+.lesson .lvl, .lesson .tool { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gray-400); }
+.lesson.locked { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; opacity: .6; }
+.lesson .lock-note { margin-left: auto; }
+.lesson ol.steps { margin: 12px 0 0; }
+.lesson .code { margin-top: 12px; }
 @media (max-width: 900px) {
   .split { grid-template-columns: minmax(0, 1fr); padding-top: 40px; }
   .detail { position: static; }
@@ -283,6 +298,7 @@ button.copy {
   </div>
   <aside class="card detail" id="detail" aria-live="polite"></aside>
 </section>
+<section class="lessons" id="lessons" aria-label="Уроки"></section>
 
 <div class="reveal" id="reveal" role="dialog" aria-modal="true" aria-label="Открытие подарка" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -718,12 +734,32 @@ function showReveal(item, kind, staticMode, boxRgb) {
 }
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeReveal(); });
 
+/* ---------- уроки: список рядом с календарём; открытые можно пройти в любой момент ---------- */
+function renderLessons() {
+  var box = $("lessons");
+  if (!box) return;
+  var list = (state.lessons || []).slice().sort(function (a, b) { return a.date > b.date ? 1 : a.date < b.date ? -1 : 0; });
+  if (!list.length) { setHTML(box, ""); return; }
+  var today = todayKey();
+  var items = list.map(function (l) {
+    var head = '<span class="lvl">' + esc(str(l.level)) + '</span><b>' + esc(str(l.name)) + '</b><span class="tool">' + esc(str(l.tool)) + '</span>';
+    if (l.date > today) {
+      return '<div class="lesson locked">' + head + '<span class="lock-note">Откроется ' + prettyDate(l.date) + '</span></div>';
+    }
+    var steps = arr(l.steps).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("");
+    var prompt = str(l.prompt) ? '<div class="code-wrap">' + promptBlock({ id: "lesson-" + l.id, prompt: l.prompt, prompt_hint: l.prompt_hint }, "lsn-") + '</div>' : '';
+    return '<details class="lesson"><summary>' + head + '</summary><ol class="steps">' + steps + '</ol>' + prompt + '</details>';
+  }).join("");
+  setHTML(box, '<h2>Уроки</h2><p class="lead">Каждый урок открывается в день, когда его дают в календаре. Пройденные можно открыть в любой момент.</p><div class="lesson-list">' + items + '</div>');
+}
+
 /* ---------- общий рендер ---------- */
 function render() {
   renderTree();
   renderCount();
   renderGrid();
   renderDetail();
+  renderLessons();
   var msg = "";
   if (state.error) msg = "Не получилось загрузить подарки. Обновите страницу позже.";
   else if (!state.ready.gifts || !state.ready.tools) msg = state.slow ? "Ёлка ещё наряжается. Это может занять немного времени." : "";
@@ -823,6 +859,7 @@ render();
     state.gifts = arr(data.gifts);
     state.tools = arr(data.tools);
     state.skills_lookup = (data.skills && typeof data.skills === "object") ? data.skills : {};
+    state.lessons = arr(data.lessons);
     state.ready.gifts = true;
     state.ready.tools = true;
   } catch (err) {

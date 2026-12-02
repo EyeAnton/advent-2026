@@ -245,6 +245,14 @@ button.copy {
 .cell .efir-tag { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-align: center; color: #fff; background: linear-gradient(90deg, #1d8fd6, #2aa7e8); border-radius: 3px; padding: 2px 0; animation: efirPulse 2.4s ease-in-out infinite; }
 .cell.efir { padding-bottom: 22px; }
 @keyframes efirPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(42,167,232,.55); transform: scale(1); } 50% { box-shadow: 0 0 0 6px rgba(42,167,232,0); transform: scale(1.06); } }
+.pics { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
+.pic { margin: 0; flex: 1 1 150px; max-width: 260px; }
+.pic img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.pic figcaption { font-size: 11px; color: var(--dim); margin-top: 4px; text-transform: uppercase; letter-spacing: .08em; }
+.pic.missing img { display: none; }
+.pic.missing::after { content: "Картинка появится здесь"; display: flex; align-items: center; justify-content: center; min-height: 160px; border: 1px dashed var(--line-2); border-radius: 8px; color: var(--dim); font-size: 12px; text-align: center; padding: 8px; }
+.pics .arr { font-size: 26px; color: var(--hl); font-weight: 800; }
+.dl { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--hl); }
 @media (max-width: 900px) {
   .split { grid-template-columns: minmax(0, 1fr); padding-top: 40px; }
   .detail { position: static; }
@@ -595,7 +603,7 @@ function renderGiftDetail(g) {
   var head = '<div class="meta">' + prettyDate(g.date) + '</div>';
   if (st === "locked") {
     var isEfir = EFIR_DAYS.indexOf(dayOf(g.date)) !== -1;
-    $("detail").innerHTML = head + '<h2>Загадка</h2>' +
+    $("detail").innerHTML = head + '<h2>Сюрприз</h2>' +
       '<span class="lock-note">' + (isEfir ? 'Эфир ' : 'Откроется ') + prettyDate(g.date) + '</span>';
     return;
   }
@@ -740,6 +748,19 @@ function showReveal(item, kind, staticMode, boxRgb) {
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeReveal(); });
 
 /* ---------- уроки: список рядом с календарём; открытые можно пройти в любой момент ---------- */
+/* Картинки урока: исходная → результат. Нет файла результата — показываем место под него. */
+function picsBlock(l) {
+  var files = arr(l.images).filter(function (f) { return safeImg(f); });
+  if (!files.length) return "";
+  var cells = [];
+  files.forEach(function (f, i) {
+    if (i > 0) cells.push('<span class="arr" aria-hidden="true">→</span>');
+    cells.push('<figure class="pic"><img src="' + f + '" alt="" onerror="this.parentNode.classList.add(\'missing\')">' +
+      '<figcaption>' + (i === 0 ? 'Исходная картинка' : 'Твоя картинка') + '</figcaption></figure>');
+  });
+  var dl = '<a class="dl" href="' + files[0] + '" download>Скачать исходную картинку</a>';
+  return '<div class="pics">' + cells.join("") + '</div>' + dl;
+}
 function renderLessons() {
   var box = $("lessons");
   if (!box) return;
@@ -749,11 +770,11 @@ function renderLessons() {
   var items = list.map(function (l) {
     var head = '<span class="lvl">' + esc(str(l.level)) + '</span><b>' + esc(str(l.name)) + '</b><span class="tool">' + esc(str(l.tool)) + '</span>';
     if (l.date > today) {
-      return '<div class="lesson locked"><span class="lvl">Загадка</span><span class="lock-note">Откроется ' + prettyDate(l.date) + '</span></div>';
+      return '<div class="lesson locked"><span class="lvl">Сюрприз</span><span class="lock-note">Откроется ' + prettyDate(l.date) + '</span></div>';
     }
     var steps = arr(l.steps).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("");
     var prompt = str(l.prompt) ? '<div class="code-wrap">' + promptBlock({ id: "lesson-" + l.id, prompt: l.prompt, prompt_hint: l.prompt_hint }, "lsn-") + '</div>' : '';
-    return '<details class="lesson"><summary>' + head + '</summary><ol class="steps">' + steps + '</ol>' + prompt + '</details>';
+    return '<details class="lesson"><summary>' + head + '</summary><ol class="steps">' + steps + '</ol>' + picsBlock(l) + prompt + '</details>';
   }).join("");
   setHTML(box, '<h2>Уроки</h2><p class="lead">Каждый урок открывается в день, когда его дают в календаре. Пройденные можно открыть в любой момент.</p><div class="lesson-list">' + items + '</div>');
 }
